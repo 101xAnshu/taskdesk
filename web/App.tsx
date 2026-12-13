@@ -3163,10 +3163,17 @@ export function App() {
       if (denied(t, t.status === "archived" ? "unarchive" : "archive")) return;
       const un = t.status === "archived";
       remember(t, un ? "Unarchived {title}" : "Archived {title}");
+      // Unarchiving the open chat (its hover button or the row menu): go on to its neighbour in Archive, as E does.
+      // Else the open chat keeps its row there until the person leaves Archive.
+      if (un && t.id === rowSel) {
+        const i = list.findIndex((x) => x.id === t.id);
+        const next = list[i + 1] ?? list[i - 1];
+        setSelected(next?.id ?? null);
+      }
       flash(un ? tr("Moved back to Needs you") : tr("Archived"), { undo: true });
       void mutate(t.id, un ? patches.unarchive() : patches.archive(), () => api.action(t.id, un ? "unarchive" : "archive")).catch((e) => flash((e as Error).message));
     },
-    [denied, remember, flash, mutate],
+    [denied, remember, flash, mutate, rowSel, list],
   );
   const deleteRow = useCallback(
     async (t: Task) => {
@@ -6731,37 +6738,39 @@ export function App() {
                     const n = sideChatsOf(t, tasksAll).length;
                     return n > 0 ? <span className="srow-sides" title={tr("{n} chats: open one with ⇧← / ⇧→", { n: n + 1 })}>{tr("{n} chats", { n: n + 1 })}</span> : null;
                   })()}
-                  {t.status !== "archived" && !t.channel && (
-                    // On hover: the run time makes room for Archive (E), Later (H) and the ⋯ button that opens the row menu (Pin is there, I). Same icons as the chat header.
+                  {!t.channel && (
+                    // On hover: active rows show Archive (E), Later (H) and ⋯; archived rows show Unarchive (E) and ⋯ (#1549). Same icons as the chat header.
                     <span className="srow-acts">
                       <span
                         role="button"
                         tabIndex={-1}
                         className="srow-pin"
-                        aria-label={tr("Archive##verb")}
-                        data-tip={`${tr("Archive##verb")} · E`}
+                        aria-label={t.status === "archived" ? tr("Unarchive") : tr("Archive##verb")}
+                        data-tip={`${t.status === "archived" ? tr("Unarchive") : tr("Archive##verb")} · E`}
                         onClick={(e) => {
                           e.stopPropagation();
                           archiveRow(t);
                         }}
                       >
-                        <I.archive />
+                        {t.status === "archived" ? <I.unarchive /> : <I.archive />}
                       </span>
-                      <span
-                        role="button"
-                        tabIndex={-1}
-                        className="srow-pin"
-                        aria-label={tr("Later")}
-                        data-tip={`${tr("Later")} · H`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (denied(t, "remind")) return;
-                          setSelected(t.id);
-                          setRemind(true);
-                        }}
-                      >
-                        <I.clock />
-                      </span>
+                      {t.status !== "archived" && (
+                        <span
+                          role="button"
+                          tabIndex={-1}
+                          className="srow-pin"
+                          aria-label={tr("Later")}
+                          data-tip={`${tr("Later")} · H`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (denied(t, "remind")) return;
+                            setSelected(t.id);
+                            setRemind(true);
+                          }}
+                        >
+                          <I.clock />
+                        </span>
+                      )}
                       <span
                         role="button"
                         tabIndex={-1}
