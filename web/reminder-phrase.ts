@@ -144,7 +144,7 @@ const unitMs = { minute: 60_000, hour: 3_600_000, day: DAY, week: 7 * DAY };
 
 function relativeReminder({ amount, unit }: Quantity, time?: ClockTime): Reminder | null {
   if (!Number.isFinite(amount)) return null;
-  if (unit === 'month') return { kind: 'wall', day: { kind: 'month', months: Math.round(amount) }, time };
+  if (unit === 'month') return { kind: 'wall', day: { kind: 'month', months: amount }, time };
   const milliseconds = amount * unitMs[unit];
   if (!time) return { kind: 'elapsed', milliseconds };
   if (unit === 'minute' || unit === 'hour') return null;
@@ -236,6 +236,8 @@ export function readReminder(text: string): Reminder | null {
 
 export type ReminderContext = { timeZone?: string | null; clickedAt?: number };
 
+const monthDays = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+
 /** Dates here carry civil fields in UTC slots. Only instantOf maps those fields to a real instant. */
 function calendarDate(day: Day | undefined, today: Date, nowMs: number, zone: string | undefined): Date {
   const d = new Date(today);
@@ -248,8 +250,15 @@ function calendarDate(day: Day | undefined, today: Date, nowMs: number, zone: st
       d.setUTCDate(d.getUTCDate() + ((day.weekday - d.getUTCDay() + 7) % 7 || 7));
       break;
     case 'month': {
-      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + day.months + 1, 0)).getUTCDate();
-      d.setUTCMonth(d.getUTCMonth() + day.months, day.first ? 1 : Math.min(d.getUTCDate(), last));
+      const months = Math.trunc(day.months);
+      const fraction = day.months - months;
+      if (fraction) {
+        const at = nowMs + fraction * monthDays(d) * DAY;
+        d.setTime(wallOf(at, zone));
+        d.setUTCMilliseconds(new Date(at).getUTCMilliseconds());
+      }
+      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months + 1, 0)).getUTCDate();
+      d.setUTCMonth(d.getUTCMonth() + months, day.first ? 1 : Math.min(d.getUTCDate(), last));
       break;
     }
     case 'date':
@@ -288,6 +297,7 @@ export function resolveReminder(intent: Reminder | null, nowMs: number, context:
     }
     return null;
   }
+  if (day?.kind === 'month' && day.months < 1 && !time) return future(Math.trunc(nowMs + day.months * monthDays(today) * DAY));
   const date = calendarDate(day, today, nowMs, zone);
   if (anchoredToday && day && (today.getUTCFullYear() !== date.getUTCFullYear() ||
     today.getUTCMonth() !== date.getUTCMonth() || today.getUTCDate() !== date.getUTCDate())) return null;

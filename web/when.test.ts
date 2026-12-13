@@ -44,6 +44,23 @@ test('a month later: a day the month lacks becomes its last day', () => {
   assert.deepEqual(suggestWhen('1 mo', d(2027, 1, 31, 10)), [{ label: 'In 1 month', at: d(2027, 2, 28, 10) }]);
 });
 
+test('a fractional month: the fraction as days of this month, then the whole months', () => {
+  assert.equal(parseWhen('in 0.5 months', d(2026, 12, 13, 9)), d(2026, 12, 28, 21));
+  assert.equal(parseWhen('in 1.5 months', d(2026, 12, 13, 9)), d(2027, 1, 28, 21));
+  assert.equal(parseWhen('1,5 Monate', d(2026, 12, 13, 9)), d(2027, 1, 28, 21));
+  assert.equal(parseWhen('0.5 months', d(2027, 1, 31, 10)), d(2027, 2, 15, 22));
+  assert.equal(parseWhen('1.5 months', d(2027, 1, 16, 9)), d(2027, 2, 28, 21));
+  assert.deepEqual(suggestWhen('1.5 months', d(2026, 12, 13, 9)), [{ label: 'In 1.5 months', at: d(2027, 1, 28, 21) }]);
+  assert.equal(parseWhen('1 month', d(2026, 12, 13, 9)), d(2027, 1, 13, 9));
+  assert.equal(parseWhen('3 months', d(2026, 12, 13, 9)), d(2027, 3, 13, 9));
+  assert.equal(parseWhen('next month', d(2026, 12, 13, 9)), d(2027, 1, 1));
+  const fall = Date.parse('2026-10-16T18:30:00Z');
+  const ny = { timeZone: 'America/New_York' };
+  assert.equal(remindAtOf('0.5 months', fall, ny), Date.parse('2026-11-01T06:30:00Z'));
+  assert.equal(remindAtOf('0.5 months', fall, ny), remindAtOf('15.5 days', fall, ny));
+  assert.equal(remindAtOf('1.5 months', Date.parse('2026-12-13T09:00:00.567Z'), { timeZone: 'UTC' }), Date.parse('2027-01-28T21:00:00.567Z'));
+});
+
 // Tomorrow is the next calendar day at the time asked for, also on a night the clocks change. Each time zone runs in
 // a node of its own (TZ is read at start), on the evening before the change; UTC has none (the plain case). Nuuk's
 // clocks jump at 23:00, so the day after a Friday 23:30 has no 23:30; Santiago's jump at midnight, so that day has no 0:00.
