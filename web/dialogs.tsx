@@ -752,6 +752,7 @@ export function AccountSwitch({
   if (adding)
     return (
       <ProviderWizard
+        existing={providers}
         onClose={(result) => {
           setAdding(false);
           if (result?.provider) {
